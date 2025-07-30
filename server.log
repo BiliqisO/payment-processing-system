@@ -1,0 +1,99 @@
+warning: unused variable: `db_pool`
+  --> src/api/handlers.rs:22:11
+   |
+22 |     State(db_pool): State<PgPool>,
+   |           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_db_pool`
+   |
+   = note: `#[warn(unused_variables)]` on by default
+
+warning: function `process_payment` is never used
+ --> src/services/payment.rs:8:14
+  |
+8 | pub async fn process_payment(
+  |              ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` on by default
+
+warning: field `access_code` is never read
+  --> src/services/gateways/paystack.rs:21:9
+   |
+19 | pub struct PaystackData {
+   |            ------------ field in this struct
+20 |     pub authorization_url: String,
+21 |     pub access_code: String,
+   |         ^^^^^^^^^^^
+   |
+   = note: `PaystackData` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: fields `id`, `email`, and `created_at` are never read
+  --> src/db/schema.rs:8:9
+   |
+7  | pub struct UserRow {
+   |            ------- fields in this struct
+8  |     pub id: Uuid,
+   |         ^^
+9  |     pub email: String,
+   |         ^^^^^
+10 |     pub created_at: NaiveDateTime,
+   |         ^^^^^^^^^^
+   |
+   = note: `UserRow` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: fields `id`, `user_id`, `balance`, `currency`, and `updated_at` are never read
+  --> src/db/schema.rs:15:9
+   |
+14 | pub struct WalletRow {
+   |            --------- fields in this struct
+15 |     pub id: Uuid,
+   |         ^^
+16 |     pub user_id: Uuid,
+   |         ^^^^^^^
+17 |     pub balance: f64,
+   |         ^^^^^^^
+18 |     pub currency: String,
+   |         ^^^^^^^^
+19 |     pub updated_at: NaiveDateTime,
+   |         ^^^^^^^^^^
+   |
+   = note: `WalletRow` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: fields `id`, `user_id`, `amount`, `status`, `gateway_ref`, and `created_at` are never read
+  --> src/db/schema.rs:24:9
+   |
+23 | pub struct TransactionRow {
+   |            -------------- fields in this struct
+24 |     pub id: Uuid,
+   |         ^^
+25 |     pub user_id: Uuid,
+   |         ^^^^^^^
+26 |     pub amount: f64,
+   |         ^^^^^^
+27 |     pub status: String,
+   |         ^^^^^^
+28 |     pub gateway_ref: Option<String>,
+   |         ^^^^^^^^^^^
+29 |     pub created_at: NaiveDateTime,
+   |         ^^^^^^^^^^
+   |
+   = note: `TransactionRow` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: struct `AppConfig` is never constructed
+ --> src/config.rs:4:12
+  |
+4 | pub struct AppConfig {
+  |            ^^^^^^^^^
+
+warning: associated function `from_env` is never used
+  --> src/config.rs:10:12
+   |
+9  | impl AppConfig {
+   | -------------- associated function in this implementation
+10 |     pub fn from_env() -> Self {
+   |            ^^^^^^^^
+
+warning: `payment-processing-system` (bin "payment-processing-system") generated 8 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.24s
+     Running `target/debug/payment-processing-system`
+🚀 Server running at http://127.0.0.1:8080
+Initiating payment for user 550e8400-e29b-41d4-a716-446655440000 of amount 75
+Payment initiation result: Ok(PaystackInitResponse { status: true, message: "Authorization URL created", data: Some(PaystackData { authorization_url: "https://checkout.paystack.com/9u0xoeodh1yz94c", access_code: "9u0xoeodh1yz94c", reference: "wqjyde7tw5" }) })
