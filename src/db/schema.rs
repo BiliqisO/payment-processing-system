@@ -2,15 +2,16 @@
 use sqlx::FromRow;
 use uuid::Uuid;
 use chrono::{NaiveDateTime};
+use serde::Serialize;
 
-#[derive(Debug, FromRow)]
+#[derive(Debug, FromRow, Serialize)]
 pub struct UserRow {
     pub id: Uuid,
     pub email: String,
     pub created_at: NaiveDateTime,
 }
 
-#[derive(Debug, FromRow)]
+#[derive(Debug, FromRow, Serialize)]
 pub struct WalletRow {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -19,7 +20,7 @@ pub struct WalletRow {
     pub updated_at: NaiveDateTime,
 }
 
-#[derive(Debug, FromRow)]
+#[derive(Debug, FromRow, Serialize)]
 pub struct TransactionRow {
     pub id: Uuid,
     pub user_id: Uuid,

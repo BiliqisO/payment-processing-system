@@ -1,8 +1,9 @@
-use axum::{Json, http::StatusCode, extract::State, http::HeaderMap, body::Bytes};
+use axum::{Json, http::StatusCode, extract::{State, Path, Query}, http::HeaderMap, body::Bytes, response::IntoResponse};
 use sqlx::PgPool;
 use serde::{Deserialize, Serialize};
 use serde_json;
 use crate::services::gateways::paystack::initiate_paystack_payment;
+use crate::services::payment::{get_transaction_by_id, get_transactions_by_user, get_transactions_by_status, get_all_transactions};
 use uuid::Uuid;
 use hmac::{Hmac, Mac};
 use sha2::Sha512;
@@ -195,4 +196,58 @@ fn verify_paystack_signature(headers: &HeaderMap, body: &[u8]) -> bool {
     let expected = hex::encode(mac.finalize().into_bytes());
     
     signature == expected
+}
+
+#[derive(Deserialize)]
+pub struct TransactionQueryParams {
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    pub status: Option<String>,
+}
+
+pub async fn get_transaction(
+    State(db_pool): State<PgPool>,
+    Path(transaction_id): Path<String>,
+) -> impl IntoResponse {
+    let id = match Uuid::parse_str(&transaction_id) {
+        Ok(id) => id,
+        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    
+    match get_transaction_by_id(&db_pool, id).await {
+        Ok(transaction) => Json(transaction).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+pub async fn get_user_transactions(
+    State(db_pool): State<PgPool>,
+    Path(user_id): Path<String>,
+    Query(params): Query<TransactionQueryParams>,
+) -> impl IntoResponse {
+    let id = match Uuid::parse_str(&user_id) {
+        Ok(id) => id,
+        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    
+    match get_transactions_by_user(&db_pool, id, params.limit, params.offset).await {
+        Ok(transactions) => Json(transactions).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub async fn get_transactions(
+    State(db_pool): State<PgPool>,
+    Query(params): Query<TransactionQueryParams>,
+) -> impl IntoResponse {
+    let result = if let Some(status) = params.status {
+        get_transactions_by_status(&db_pool, &status, params.limit, params.offset).await
+    } else {
+        get_all_transactions(&db_pool, params.limit, params.offset).await
+    };
+    
+    match result {
+        Ok(transactions) => Json(transactions).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }

@@ -37,3 +37,74 @@ pub async fn process_payment(
         Err("Paystack initialization failed".into())
     }
 }
+
+pub async fn get_transaction_by_id(
+    db: &PgPool,
+    transaction_id: Uuid,
+) -> Result<TransactionRow, String> {
+    sqlx::query_as::<_, TransactionRow>(
+        "SELECT * FROM transactions WHERE id = $1"
+    )
+    .bind(transaction_id)
+    .fetch_one(db)
+    .await
+    .map_err(|e| format!("Transaction not found: {}", e))
+}
+
+pub async fn get_transactions_by_user(
+    db: &PgPool,
+    user_id: Uuid,
+    limit: Option<i64>,
+    offset: Option<i64>,
+) -> Result<Vec<TransactionRow>, String> {
+    let limit = limit.unwrap_or(50);
+    let offset = offset.unwrap_or(0);
+    
+    sqlx::query_as::<_, TransactionRow>(
+        "SELECT * FROM transactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"
+    )
+    .bind(user_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(db)
+    .await
+    .map_err(|e| format!("Failed to fetch transactions: {}", e))
+}
+
+pub async fn get_transactions_by_status(
+    db: &PgPool,
+    status: &str,
+    limit: Option<i64>,
+    offset: Option<i64>,
+) -> Result<Vec<TransactionRow>, String> {
+    let limit = limit.unwrap_or(50);
+    let offset = offset.unwrap_or(0);
+    
+    sqlx::query_as::<_, TransactionRow>(
+        "SELECT * FROM transactions WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"
+    )
+    .bind(status)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(db)
+    .await
+    .map_err(|e| format!("Failed to fetch transactions: {}", e))
+}
+
+pub async fn get_all_transactions(
+    db: &PgPool,
+    limit: Option<i64>,
+    offset: Option<i64>,
+) -> Result<Vec<TransactionRow>, String> {
+    let limit = limit.unwrap_or(50);
+    let offset = offset.unwrap_or(0);
+    
+    sqlx::query_as::<_, TransactionRow>(
+        "SELECT * FROM transactions ORDER BY created_at DESC LIMIT $1 OFFSET $2"
+    )
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(db)
+    .await
+    .map_err(|e| format!("Failed to fetch transactions: {}", e))
+}
