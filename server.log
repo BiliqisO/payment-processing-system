@@ -1,18 +1,61 @@
-warning: unused variable: `db_pool`
-  --> src/api/handlers.rs:22:11
+   Compiling payment-processing-system v0.1.0 (/Users/mac/Documents/2025/payment-processing-system)
+warning: multiple fields are never read
+  --> src/api/handlers.rs:88:9
    |
-22 |     State(db_pool): State<PgPool>,
-   |           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_db_pool`
+87 | pub struct PaystackWebhookData {
+   |            ------------------- fields in this struct
+88 |     pub id: u64,
+   |         ^^
+89 |     pub domain: String,
+   |         ^^^^^^
+90 |     pub status: String,
+   |         ^^^^^^
+91 |     pub reference: String,
+92 |     pub amount: u64,
+   |         ^^^^^^
+93 |     pub message: Option<String>,
+   |         ^^^^^^^
+94 |     pub gateway_response: String,
+   |         ^^^^^^^^^^^^^^^^
+95 |     pub paid_at: Option<String>,
+   |         ^^^^^^^
+96 |     pub created_at: String,
+   |         ^^^^^^^^^^
+97 |     pub channel: String,
+   |         ^^^^^^^
+98 |     pub currency: String,
+   |         ^^^^^^^^
+99 |     pub customer: PaystackCustomer,
+   |         ^^^^^^^^
    |
-   = note: `#[warn(unused_variables)]` on by default
+   = note: `PaystackWebhookData` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` on by default
+
+warning: fields `id`, `first_name`, `last_name`, `email`, `customer_code`, and `phone` are never read
+   --> src/api/handlers.rs:104:9
+    |
+103 | pub struct PaystackCustomer {
+    |            ---------------- fields in this struct
+104 |     pub id: u64,
+    |         ^^
+105 |     pub first_name: Option<String>,
+    |         ^^^^^^^^^^
+106 |     pub last_name: Option<String>,
+    |         ^^^^^^^^^
+107 |     pub email: String,
+    |         ^^^^^
+108 |     pub customer_code: String,
+    |         ^^^^^^^^^^^^^
+109 |     pub phone: Option<String>,
+    |         ^^^^^
+    |
+    = note: `PaystackCustomer` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
 
 warning: function `process_payment` is never used
  --> src/services/payment.rs:8:14
   |
 8 | pub async fn process_payment(
   |              ^^^^^^^^^^^^^^^
-  |
-  = note: `#[warn(dead_code)]` on by default
 
 warning: field `access_code` is never read
   --> src/services/gateways/paystack.rs:21:9
@@ -91,9 +134,9 @@ warning: associated function `from_env` is never used
 10 |     pub fn from_env() -> Self {
    |            ^^^^^^^^
 
-warning: `payment-processing-system` (bin "payment-processing-system") generated 8 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.24s
+warning: `payment-processing-system` (bin "payment-processing-system") generated 9 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.57s
      Running `target/debug/payment-processing-system`
 🚀 Server running at http://127.0.0.1:8080
-Initiating payment for user 550e8400-e29b-41d4-a716-446655440000 of amount 75
-Payment initiation result: Ok(PaystackInitResponse { status: true, message: "Authorization URL created", data: Some(PaystackData { authorization_url: "https://checkout.paystack.com/9u0xoeodh1yz94c", access_code: "9u0xoeodh1yz94c", reference: "wqjyde7tw5" }) })
+Initiating payment for user 550e8400-e29b-41d4-a716-446655440000 of amount 25
+Payment initiation result: Ok(PaystackInitResponse { status: true, message: "Authorization URL created", data: Some(PaystackData { authorization_url: "https://checkout.paystack.com/p379hnm04j9iibg", access_code: "p379hnm04j9iibg", reference: "fb8y5z1l7b" }) })

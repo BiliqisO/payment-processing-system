@@ -1,7 +1,12 @@
-use axum::{Json, http::StatusCode, extract::State,};
+use axum::{Json, http::StatusCode, extract::State, http::HeaderMap, body::Bytes};
 use sqlx::PgPool;
 use serde::{Deserialize, Serialize};
+use serde_json;
 use crate::services::gateways::paystack::initiate_paystack_payment;
+use uuid::Uuid;
+use hmac::{Hmac, Mac};
+use sha2::Sha512;
+use std::env;
 #[derive(Deserialize)]
 pub struct PaymentRequest {
     pub user_id: String,
@@ -28,6 +33,27 @@ pub async fn initiate_payment(
     match result {
         Ok(resp) if resp.status => {
             let (auth_url, reference) = if let Some(data) = &resp.data {
+                // Save transaction to database
+                let user_id = Uuid::parse_str(&payload.user_id)
+                    .map_err(|_| StatusCode::BAD_REQUEST)?;
+                
+                let _transaction = sqlx::query(
+                    "INSERT INTO transactions (id, user_id, amount, status, gateway_ref, created_at) 
+                     VALUES ($1, $2, $3, $4, $5, $6)"
+                )
+                .bind(Uuid::new_v4())
+                .bind(user_id)
+                .bind(payload.amount)
+                .bind("pending")
+                .bind(&data.reference)
+                .bind(chrono::Utc::now().naive_utc())
+                .execute(&db_pool)
+                .await
+                .map_err(|e| {
+                    println!("Failed to save transaction: {}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+                
                 (Some(data.authorization_url.clone()), Some(data.reference.clone()))
             } else {
                 (None, None)
@@ -49,4 +75,124 @@ pub async fn initiate_payment(
             Err(StatusCode::INTERNAL_SERVER_ERROR)
         },
     }
+}
+
+#[derive(Deserialize, Debug)]
+pub struct PaystackWebhook {
+    pub event: String,
+    pub data: PaystackWebhookData,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct PaystackWebhookData {
+    pub id: u64,
+    pub domain: String,
+    pub status: String,
+    pub reference: String,
+    pub amount: u64,
+    pub message: Option<String>,
+    pub gateway_response: String,
+    pub paid_at: Option<String>,
+    pub created_at: String,
+    pub channel: String,
+    pub currency: String,
+    pub customer: PaystackCustomer,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct PaystackCustomer {
+    pub id: u64,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub email: String,
+    pub customer_code: String,
+    pub phone: Option<String>,
+}
+
+pub async fn paystack_webhook(
+    State(db_pool): State<PgPool>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<StatusCode, StatusCode> {
+    // Verify webhook signature first
+    if !verify_paystack_signature(&headers, &body) {
+        println!("Invalid webhook signature");
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    
+    // Parse the JSON payload
+    let payload: PaystackWebhook = serde_json::from_slice(&body)
+        .map_err(|e| {
+            println!("Failed to parse webhook payload: {}", e);
+            StatusCode::BAD_REQUEST
+        })?;
+    
+    println!("Verified webhook: {:?}", payload);
+    
+    // Handle different webhook events
+    match payload.event.as_str() {
+        "charge.success" => {
+            println!("Payment successful for reference: {}", payload.data.reference);
+            update_transaction_status(&db_pool, &payload.data.reference, "completed").await
+                .map_err(|e| {
+                    println!("Failed to update transaction: {}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+        },
+        "charge.failed" => {
+            println!("Payment failed for reference: {}", payload.data.reference);
+            update_transaction_status(&db_pool, &payload.data.reference, "failed").await
+                .map_err(|e| {
+                    println!("Failed to update transaction: {}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+        },
+        _ => {
+            println!("Unhandled webhook event: {}", payload.event);
+        }
+    }
+    
+    Ok(StatusCode::OK)
+}
+
+async fn update_transaction_status(
+    db: &PgPool,
+    reference: &str,
+    status: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE transactions SET status = $1 WHERE gateway_ref = $2"
+    )
+    .bind(status)
+    .bind(reference)
+    .execute(db)
+    .await?;
+    
+    Ok(())
+}
+
+fn verify_paystack_signature(headers: &HeaderMap, body: &[u8]) -> bool {
+    let signature = match headers.get("x-paystack-signature") {
+        Some(sig) => match sig.to_str() {
+            Ok(s) => s,
+            Err(_) => return false,
+        },
+        None => return false,
+    };
+    
+    let secret = match env::var("PAYSTACK_SECRET_KEY") {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    
+    type HmacSha512 = Hmac<Sha512>;
+    let mut mac = match HmacSha512::new_from_slice(secret.as_bytes()) {
+        Ok(m) => m,
+        Err(_) => return false,
+    };
+    
+    mac.update(body);
+    let expected = hex::encode(mac.finalize().into_bytes());
+    
+    signature == expected
 }
