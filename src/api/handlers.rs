@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json;
 use crate::services::gateways::paystack::initiate_paystack_payment;
 use crate::services::payment::{get_transaction_by_id, get_transactions_by_user, get_transactions_by_status, get_all_transactions};
+use crate::services::settlement::{create_settlement, get_settlement_by_id, get_settlements, reconcile_settlement, CreateSettlementRequest};
 use uuid::Uuid;
 use hmac::{Hmac, Mac};
 use sha2::Sha512;
@@ -249,5 +250,62 @@ pub async fn get_transactions(
     match result {
         Ok(transactions) => Json(transactions).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct SettlementQueryParams {
+    pub gateway: Option<String>,
+    pub status: Option<String>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
+pub async fn create_settlement_handler(
+    State(db_pool): State<PgPool>,
+    Json(payload): Json<CreateSettlementRequest>,
+) -> impl IntoResponse {
+    match create_settlement(&db_pool, payload).await {
+        Ok(settlement) => Json(settlement).into_response(),
+        Err(e) => {
+            println!("Failed to create settlement: {}", e);
+            StatusCode::BAD_REQUEST.into_response()
+        }
+    }
+}
+
+pub async fn get_settlement_handler(
+    State(db_pool): State<PgPool>,
+    Path(settlement_id): Path<String>,
+) -> impl IntoResponse {
+    match get_settlement_by_id(&db_pool, &settlement_id).await {
+        Ok(settlement) => Json(settlement).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+pub async fn get_settlements_handler(
+    State(db_pool): State<PgPool>,
+    Query(params): Query<SettlementQueryParams>,
+) -> impl IntoResponse {
+    let gateway = params.gateway.as_deref();
+    let status = params.status.as_deref();
+    
+    match get_settlements(&db_pool, gateway, status, params.limit, params.offset).await {
+        Ok(settlements) => Json(settlements).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub async fn reconcile_settlement_handler(
+    State(db_pool): State<PgPool>,
+    Path(settlement_id): Path<String>,
+) -> impl IntoResponse {
+    match reconcile_settlement(&db_pool, &settlement_id).await {
+        Ok(summary) => Json(summary).into_response(),
+        Err(e) => {
+            println!("Failed to reconcile settlement: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }
