@@ -30,7 +30,7 @@ async fn main() {
     let app = api::routes::create_router(db_pool.clone());
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
-    println!("🚀 Server running at http://{}", addr);
+    println!("Server running at http://{}", addr);
 
     let listener = TcpListener::bind(addr).await.unwrap();
     serve(listener, app).await.unwrap();

@@ -3,10 +3,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::collections::HashMap;
 use chrono::{NaiveDateTime, NaiveDate};
-use crate::db::schema::{SettlementRow, TransactionRow};
+use crate::db::schema::SettlementRow;
 use crate::services::settlement::{create_settlement, CreateSettlementRequest};
 use walkdir::WalkDir;
-use std::path::Path;
+
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CsvSettlementRecord {

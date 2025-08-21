@@ -178,7 +178,7 @@ fn verify_paystack_signature(headers: &HeaderMap, body: &[u8]) -> bool {
         Some(sig) => match sig.to_str() {
             Ok(s) => s,
             Err(_) => return false,
-        },
+        },_
         None => return false,
     };
     
